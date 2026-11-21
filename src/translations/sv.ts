@@ -36,6 +36,7 @@ export const sv: Texts = {
     today: "I dag",
     rain: "Regn",
     air: "Utomhusluft",
+    illuminance: "Ljusstyrka",
     spoken: "Öppnar vädret ute.",
   },
   /** The states of a weather entity of Home Assistant in words. */

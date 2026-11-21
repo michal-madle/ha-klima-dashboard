@@ -67,6 +67,8 @@ export interface OutsideConfig {
   humidity?: EntityId;
   /** The weather entity whose forecast gives the minimum, the maximum and the rain of the day and the next hours. */
   forecast?: EntityId;
+  /** Outdoor illuminance (lx), the value the blinds close by; shown in the corner of the tile "Venku". */
+  illuminance?: EntityId;
 }
 
 export interface DashboardThresholds {

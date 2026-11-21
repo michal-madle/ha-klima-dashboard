@@ -43,6 +43,7 @@ export const cs = {
     today: "Dnes",
     rain: "Déšť",
     air: "Vzduch venku",
+    illuminance: "Osvětlení",
     spoken: "Otevře počasí venku.",
   },
   /** The states of a weather entity of Home Assistant in words. */

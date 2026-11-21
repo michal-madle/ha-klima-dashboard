@@ -76,6 +76,8 @@ import {
 const TREND_REFRESH_MS = 5 * 60_000;
 const CLOCK_TICK_MS = 30_000;
 const NBSP = " ";
+/** A missing value (CURRENT_SPEC.md, Chybějící data). */
+const MISSING = "––";
 
 /** One quantity of a room at the three times of the ventilation popup. */
 interface VentilationTriple {
@@ -503,8 +505,13 @@ export class HaKlimaDashboard extends LitElement {
 
   // ---------------------------------------------------------------- header
 
-  /** What is known about the outside now: the temperature, the weather in words, the range of the day, the rain, the humidity and the air. */
-  private outsideFacts(): { temperature?: number; condition?: string; range?: string; rain?: string; humidity?: number; air?: { label: string; color: string } } | undefined {
+  /**
+   * What is known about the outside now: the temperature, the weather in words, the range of the day, the rain, the
+   * humidity, the air and the illuminance (`light`: undefined without the entity, `null` when it has no number).
+   */
+  private outsideFacts():
+    | { temperature?: number; condition?: string; range?: string; rain?: string; humidity?: number; air?: { label: string; color: string }; light?: number | null }
+    | undefined {
     const outside = this._config?.outside;
     if (!outside) {
       return undefined;
@@ -541,6 +548,7 @@ export class HaKlimaDashboard extends LitElement {
       rain,
       humidity: this.numberState(outside.humidity),
       air,
+      light: outside.illuminance ? (this.numberState(outside.illuminance) ?? null) : undefined,
     };
   }
 
@@ -558,14 +566,20 @@ export class HaKlimaDashboard extends LitElement {
     const hasOutside = facts !== undefined && (facts.temperature !== undefined || parts.length > 0 || facts.air !== undefined);
     const outsideName = facts?.temperature === undefined ? t.outside.title : `${t.outside.title} ${whole(facts.temperature)}${NBSP}°C`;
     const outsideText = parts.join(" · ");
-    const outside = hasOutside
+    // The illuminance the blinds close by, in the bottom right corner of the tile (uživatel 19. 11. 2026: „Do horní karty s
+    // počasím na klima dashboardu bych chtěl někam do rohu informace o illuminance v lx“). The unit names it; no sun, which
+    // beside the rain would read as a forecast „slunečno“. Unknown is „–– lx“, never an alarm.
+    const light = facts?.light === undefined ? undefined : `${facts.light === null ? MISSING : whole(facts.light)}${NBSP}lx`;
+    const corner = light ?? "";
+    const outside = hasOutside || light !== undefined
       ? html`<kd-tile
           class="outside-tile"
           kind="open"
           state="idle"
           .name=${outsideName}
           .text=${outsideText}
-          .label=${[outsideName, outsideText, t.outside.spoken].filter(Boolean).join(". ")}
+          .corner=${corner}
+          .label=${[outsideName, outsideText, light === undefined ? "" : `${t.outside.illuminance} ${facts?.light === null ? t.unknownValue : light}`, t.outside.spoken].filter(Boolean).join(". ")}
           @hdk-open=${(event: Event) => this.openHouseSheet("outside", event)}
         ></kd-tile>`
       : nothing;
@@ -619,6 +633,7 @@ export class HaKlimaDashboard extends LitElement {
       rows.push([t.outside.humidity, joined([this._i18n.percent(whole(facts.humidity)), ...(absolute === undefined ? [] : [`${this._i18n.one(absolute)}${NBSP}g/m³`])])]);
     }
     if (facts.air !== undefined) rows.push([t.outside.air, html`<span style=${`color: ${facts.air.color}`}>${facts.air.label}</span>`]);
+    if (typeof facts.light === "number") rows.push([t.outside.illuminance, `${whole(facts.light)}${NBSP}lx`]);
     return html`<div class="static-list outside-list" role="group" aria-label=${t.outside.title}>
         ${rows.map(([label, value]) => html`<div class="static-row"><span class="option-text"><span>${label}</span></span><span class="list-value">${value}</span></div>`)}
       </div>

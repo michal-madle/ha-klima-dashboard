@@ -249,6 +249,9 @@ export function configuredEntityIds(settings: Settings): Set<EntityId> {
   add(settings.outside?.maximum);
   add(settings.outside?.rain_probability);
   add(settings.outside?.pm25);
+  add(settings.outside?.weather);
+  add(settings.outside?.humidity);
+  add(settings.outside?.illuminance);
 
   for (const room of settings.rooms) {
     add(room.temperature);

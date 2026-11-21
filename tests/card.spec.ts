@@ -380,7 +380,7 @@ test.describe("konfigurace (CURRENT_SPEC.md, Konfigurace)", () => {
     const all = [
       "type", "language", "house_mode_entity", "house_modes.winter", "house_modes.summer",
       "ventilation_entity", "ventilation_timer_entity", "ventilation_co2_target", "ventilation_co2_full", "ventilation_settle_minutes", "send_delay_seconds",
-      ...["temperature", "minimum", "maximum", "rain_probability", "pm25", "weather", "humidity", "forecast"].map((key) => `outside.${key}`),
+      ...["temperature", "minimum", "maximum", "rain_probability", "pm25", "weather", "humidity", "forecast", "illuminance"].map((key) => `outside.${key}`),
       ...["humidity_min", "humidity_max", "co2_warning", "co2_critical", "pm25_warning", "pm25_critical", "winter_min",
         "winter_max", "summer_min", "summer_max", "stale_minutes", "heating_waves_2", "heating_waves_3"].map((key) => `thresholds.${key}`),
       ...["minutes", "samples", "temperature_step", "co2_step", "pm25_step"].map((key) => `trends.${key}`),
@@ -2863,6 +2863,47 @@ test.describe("horní řádek (CURRENT_SPEC.md, Sjednocení s Energií a Domem)"
     await vent.click();
     await page.getByRole("button", { name: "Spustit větrání" }).click();
     await expect.poll(async () => (await hook<unknown[]>(page, "services")).at(-1)).toEqual(["input_boolean", "turn_on", { entity_id: "input_boolean.ventilation_mode" }]);
+  });
+
+  test("osvětlení v rohu dlaždice Venku a řádek v popupu; neznámé je „–– lx“ bez řádku", async ({ page }) => {
+    await open(page, "vent");
+    await reconfigure(page, { outside: { temperature: "sensor.out_temperature", weather: "weather.out", illuminance: "sensor.illuminance" } });
+    await page.evaluate(() => {
+      // @ts-expect-error test hook
+      window.__test.update({
+        "sensor.out_temperature": { state: "8", attributes: {} },
+        "weather.out": { state: "cloudy", attributes: {} },
+        "sensor.illuminance": { state: "12400.3", attributes: { unit_of_measurement: "lx" } },
+        "input_boolean.ventilation_mode": { state: "off", attributes: {} },
+      });
+    });
+    // Uživatel 19. 11. 2026: „Do horní karty s počasím … někam do rohu informace o illuminance v lx“.
+    const outside = page.locator(".outside-tile");
+    const corner = outside.locator(".corner");
+    await expect(corner).toHaveText("12 400 lx");
+    await expect(outside.locator("button")).toHaveAttribute("aria-label", /Osvětlení 12\s400\slx/);
+    // Bottom right of the tile, under the name, inside the tile.
+    const [c, name, tile] = [(await corner.boundingBox())!, (await outside.locator(".name").boundingBox())!, (await outside.boundingBox())!];
+    expect(c.y).toBeGreaterThanOrEqual(name.y + name.height);
+    expect(c.x + c.width).toBeGreaterThan(tile.x + tile.width - 16);
+    expect(c.y + c.height).toBeLessThanOrEqual(tile.y + tile.height);
+    // A change of the illuminance alone redraws the card.
+    await page.evaluate(() => {
+      // @ts-expect-error test hook
+      window.__test.update({ "sensor.illuminance": { state: "850", attributes: { unit_of_measurement: "lx" } } });
+    });
+    await expect(corner).toHaveText("850 lx");
+    await outside.click();
+    await expect(page.locator(".outside-list .static-row").last()).toHaveText(/Osvětlení\s*850\slx/);
+    await closePopup(page);
+    // Unknown is „–– lx“ in the corner, never an alarm, and the popup has no row for it.
+    await page.evaluate(() => {
+      // @ts-expect-error test hook
+      window.__test.update({ "sensor.illuminance": { state: "unavailable", attributes: {} } });
+    });
+    await expect(corner).toHaveText("–– lx");
+    await outside.click();
+    await expect(page.locator(".outside-list .static-row", { hasText: "Osvětlení" })).toHaveCount(0);
   });
 });
 

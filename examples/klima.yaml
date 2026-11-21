@@ -40,6 +40,7 @@
     weather: weather.openweathermap                  # entita počasí: její stav je počasí slovem („Zataženo“)
     humidity: sensor.openweathermap_humidity         # venkovní relativní vlhkost (%)
     forecast: weather.forecast_domov                 # entita počasí s předpovědí: minimum, maximum a déšť dne, příštích 24 hodin v popupu
+    illuminance: sensor.illuminance                  # venkovní osvětlení (lx), podle kterého se zatahují žaluzie: vpravo dole v dlaždici
 
   # Prahy (místnost je může přepsat vlastním "thresholds" níže).
   thresholds:

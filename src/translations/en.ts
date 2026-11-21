@@ -36,6 +36,7 @@ export const en: Texts = {
     today: "Today",
     rain: "Rain",
     air: "Outdoor air",
+    illuminance: "Illuminance",
     spoken: "Opens the weather outside.",
   },
   /** The states of a weather entity of Home Assistant in words. */
