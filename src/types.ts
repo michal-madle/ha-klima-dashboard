@@ -117,7 +117,6 @@ export interface CoverSettings {
   stall_seconds: number;
 }
 
-export type Theme = "dark" | "light";
 
 export interface DashboardConfig {
   type: string;

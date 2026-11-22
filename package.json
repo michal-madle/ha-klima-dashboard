@@ -2,7 +2,7 @@
   "name": "ha-klima-dashboard",
   "description": "Klima Dashboard: Lovelace card for Home Assistant (rooms, air, heating, cooling, blinds)",
   "license": "MIT",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,10 +12,11 @@
     "coverage": "node tests/coverage.mjs"
   },
   "dependencies": {
-    "ha-dashboard-kit": "git+https://github.com/michal-madle/ha-dashboard-kit.git#b3713f899b9d34cde4fc6e2ed15f7bf0ad952597",
+    "ha-dashboard-kit": "git+https://github.com/michal-madle/ha-dashboard-kit.git#fda46b5f917d7506041dd4b8e9214c3d860ccc14",
     "lit": "^3.3.1"
   },
   "devDependencies": {
+    "@fontsource/inter": "^5.3.0",
     "@fontsource/roboto": "^5.3.0",
     "@playwright/test": "^1.63.0",
     "typescript": "^5.9.3",

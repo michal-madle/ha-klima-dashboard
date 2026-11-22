@@ -1,8 +1,10 @@
 import { html, nothing, svg } from "lit";
 import type { TemplateResult } from "lit";
 import { HEATING_OFF_TARGET, heatingKindOf } from "./heating-control";
-import { HOUR_MS, buildSegments, numericSeries, smoothSeries } from "./history";
-import type { HistoryMap, Segment } from "./history";
+import { HOUR_MS } from "ha-dashboard-kit/history";
+import { buildSegments, numericSeries, smoothSeries } from "./history";
+import type { HistoryMap } from "ha-dashboard-kit/history";
+import type { Segment } from "./history";
 import type { I18n } from "./i18n";
 import { climateShape, heatingWavesShape, renderClimateIcon, renderHeatingWaves, renderWindowIcon, windowShape } from "./icons";
 import type { ClimateMode, HistoryMetric, HistorySettings, Room } from "./types";

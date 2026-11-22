@@ -18,7 +18,11 @@ import {
 import {
   numberOf,
 } from "./heating-control";
-import { HOUR_MS, fetchHistory, normalizeToAxis, sampleNumeric, sharedAxis, stateAt } from "./history";
+import { HOUR_MS, fetchHistory, stateAt } from "ha-dashboard-kit/history";
+import { formatDuration } from "ha-dashboard-kit/i18n";
+import { Appearance } from "ha-dashboard-kit/palette";
+import { Pending } from "ha-dashboard-kit/pending";
+import { normalizeToAxis, sampleNumeric, sharedAxis } from "./history";
 import { absoluteHumidity, co2Value, lastSession, openDuring, progress } from "./ventilation";
 import type { VentilationSession } from "./ventilation";
 import { pickText } from "ha-dashboard-kit/config";
@@ -47,7 +51,6 @@ import type {
   HistoryMetric,
   SheetKind,
   SheetState,
-  Theme,
   TrendAxis,
   TrendKind,
   WindowConfig,
@@ -57,7 +60,6 @@ import {
   COLORS,
   configuredEntityIds,
   formatAge,
-  formatDuration,
   getRoomStatus,
   isUnavailable,
   measurementEntityIds,
@@ -192,11 +194,8 @@ export class HaKlimaDashboard extends LitElement {
   @state()
   private _moving: Record<string, string> = {};
 
-  /** The system colour scheme; decides `theme: auto` when Home Assistant does not say (CURRENT_SPEC.md, Barvy). */
-  @state()
-  private _prefersDark = true;
-
-  private _colorScheme?: MediaQueryList;
+  /** Dark or light like Home Assistant, else the system (ha-dashboard-kit/palette; CURRENT_SPEC.md, Barvy). */
+  private readonly _appearance = new Appearance(this, () => this._appearance.apply(this.hass));
 
   /** Blind preset that shows a hint bubble ("hold or double tap" / "unavailable"). */
   @state()
@@ -235,8 +234,8 @@ export class HaKlimaDashboard extends LitElement {
   private _flashTimer?: number;
   private _hintTimer?: number;
   private _hintHideTimer?: number;
-  /** Per room with a preset on its way: last seen blind state and the stall timer. */
-  private _movingWatch = new Map<string, { signature: string; timer?: number }>();
+  /** The presets on their way (ha-dashboard-kit/pending, key = room name): until the blind arrives, or nothing changes for `covers.stall_seconds`. */
+  private readonly _pending = new Pending(() => this.dropMoving());
 
   setConfig(config: DashboardConfig): void {
     this._config = normalizeConfig(config);
@@ -251,9 +250,7 @@ export class HaKlimaDashboard extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
-    this._colorScheme = window.matchMedia?.("(prefers-color-scheme: dark)");
-    this._prefersDark = this._colorScheme?.matches ?? true;
-    this._colorScheme?.addEventListener("change", this.handleColorScheme);
+    this._appearance.connect();
     window.clearInterval(this._clockTimer);
     this._clockTimer = window.setInterval(() => {
       if (this.anyWindowOpen() || this.ventilationOn()) {
@@ -289,17 +286,15 @@ export class HaKlimaDashboard extends LitElement {
     this._joinedObserver?.disconnect();
     this._joinedObserver = undefined;
     document.fonts?.removeEventListener("loadingdone", this.handleFonts);
-    this._colorScheme?.removeEventListener("change", this.handleColorScheme);
-    this._colorScheme = undefined;
+    this._appearance.disconnect();
     window.removeEventListener("resize", this.handleResize);
     this.flushClimate();
     this._gesture.dispose();
     for (const timer of [this._flashTimer, this._hintTimer, this._hintHideTimer]) {
       window.clearTimeout(timer);
     }
-    for (const roomName of [...this._movingWatch.keys()]) {
-      this.endMoving(roomName);
-    }
+    this._pending.clear();
+    this._moving = {};
     window.clearInterval(this._trendTimer);
     window.clearInterval(this._clockTimer);
     window.clearTimeout(this._endTimer);
@@ -328,13 +323,10 @@ export class HaKlimaDashboard extends LitElement {
 
   protected willUpdate(changedProperties: PropertyValues): void {
     if (changedProperties.has("hass")) {
-      this.trackMovingPresets();
+      this._pending.check(this.hass);
     }
-    // The colours follow an attribute of the host, so the popup (outside .dashboard) gets them too.
-    const theme = this.theme();
-    if (this.dataset.theme !== theme) {
-      this.dataset.theme = theme;
-    }
+    // The colours follow an attribute of the host (data-light), so the popup (outside .dashboard) gets them too.
+    this._appearance.apply(this.hass);
     // The card language; `lang` on the host tells screen readers which voice to use, also when
     // the card falls back to English in a Home Assistant in another language.
     this._i18n = getI18n(cardLanguage(this._config?.language ?? "auto", this.hass), this.hass);
@@ -352,21 +344,6 @@ export class HaKlimaDashboard extends LitElement {
       }
     }
   }
-
-  /**
-   * Dark or light (CURRENT_SPEC.md, Barvy): `theme: dark | light` forces it; `auto` follows the
-   * dark mode Home Assistant uses (with the "Auto" theme, the system appearance), and without
-   * that the system colour scheme of the browser.
-   */
-  private theme(): Theme {
-    // No setting of its own (HIG Dark Mode; uživatel 14. 11. 2026: „Q236 ano“): the mode of Home Assistant, else of the system.
-    const dark = this.hass?.themes?.darkMode;
-    return (typeof dark === "boolean" ? dark : this._prefersDark) ? "dark" : "light";
-  }
-
-  private handleColorScheme = (event: MediaQueryListEvent): void => {
-    this._prefersDark = event.matches;
-  };
 
   protected updated(changedProperties: PropertyValues): void {
     this.fitJoined();
@@ -1846,89 +1823,49 @@ export class HaKlimaDashboard extends LitElement {
   }
 
   /**
-   * Preset sent: its icon pulses until the blind has arrived at its position and tilt, or
-   * nothing has changed for MOVE_STALL_MS. A blind that is already there needs no pulsing.
+   * Preset sent: its icon pulses until the blind has arrived at its position and tilt (or is unavailable), or nothing
+   * has changed for `covers.stall_seconds` (the movement was stopped somewhere else). A blind that is already there
+   * needs no pulsing. The lifecycle is the kit's (ha-dashboard-kit/pending, spec kitu, Odezva).
    */
   private startMoving(room: Room, entityId: EntityId, preset: BlindPreset): void {
-    const entity = this.getState(entityId);
-    const reached =
+    this._moving = { ...this._moving, [room.name]: preset.id };
+    this._pending.start(room.name, this.hass, {
+      entities: [entityId],
+      done: (hass) => this.arrived(hass.states[entityId], preset),
+      stallMs: (this._config?.covers.stall_seconds ?? 5) * 1000,
+    });
+  }
+
+  /** The blind is at the preset (and not moving), or it cannot say: the pulse ends. */
+  private arrived(entity: HassEntity | undefined, preset: BlindPreset): boolean {
+    const state = entity?.state.toLowerCase();
+    if (state === undefined || isUnavailable(state)) {
+      return true;
+    }
+    return (
       blindMatchesPreset(
         numberAttribute(entity?.attributes.current_position),
         numberAttribute(entity?.attributes.current_tilt_position),
         preset,
         this.tolerance(),
-      ) && !this.isMoving(entityId);
-    if (reached) {
-      this.endMoving(room.name);
-      return;
-    }
-    this._moving = { ...this._moving, [room.name]: preset.id };
-    this._movingWatch.set(room.name, { signature: this.coverSignature(entityId) });
-    this.armStall(room.name);
-  }
-
-  /** Called on every Home Assistant update: ends the pulsing on arrival, restarts the stall timer on change. */
-  private trackMovingPresets(): void {
-    for (const room of this._config?.rooms ?? []) {
-      const presetId = this._moving[room.name];
-      const preset = room.presets.find((item) => item.id === presetId);
-      const watch = this._movingWatch.get(room.name);
-      if (!preset || !watch || !room.cover) {
-        continue;
-      }
-      const entity = this.getState(room.cover);
-      const state = entity?.state.toLowerCase();
-      if (
-        state === undefined ||
-        isUnavailable(state) ||
-        (blindMatchesPreset(
-          numberAttribute(entity?.attributes.current_position),
-          numberAttribute(entity?.attributes.current_tilt_position),
-          preset,
-          this.tolerance(),
-        ) &&
-          !this.isMoving(room.cover))
-      ) {
-        this.endMoving(room.name);
-        continue;
-      }
-      const signature = this.coverSignature(room.cover);
-      if (signature !== watch.signature) {
-        watch.signature = signature;
-        this.armStall(room.name);
-      }
-    }
-  }
-
-  private armStall(roomName: string): void {
-    const watch = this._movingWatch.get(roomName);
-    if (!watch) {
-      return;
-    }
-    window.clearTimeout(watch.timer);
-    // A sent preset pulses until the blind arrives; it stops when the blind's state, position and
-    // tilt have not changed for `covers.stall_seconds` (the movement was stopped somewhere else).
-    watch.timer = window.setTimeout(() => this.endMoving(roomName), (this._config?.covers.stall_seconds ?? 5) * 1000);
+      ) &&
+      state !== "opening" &&
+      state !== "closing"
+    );
   }
 
   private endMoving(roomName: string): void {
-    window.clearTimeout(this._movingWatch.get(roomName)?.timer);
-    this._movingWatch.delete(roomName);
-    if (roomName in this._moving) {
-      const { [roomName]: _ended, ...rest } = this._moving;
-      this._moving = rest;
+    this._pending.stop(roomName);
+  }
+
+  /** The rooms whose preset is no longer on its way stop pulsing. */
+  private dropMoving(): void {
+    const ended = Object.keys(this._moving).filter((roomName) => !this._pending.has(roomName));
+    if (ended.length) {
+      const next = { ...this._moving };
+      ended.forEach((roomName) => delete next[roomName]);
+      this._moving = next;
     }
-  }
-
-  private isMoving(entityId: EntityId): boolean {
-    const state = this.entityState(entityId)?.toLowerCase();
-    return state === "opening" || state === "closing";
-  }
-
-  /** What changes while a blind moves: its state, position and tilt. */
-  private coverSignature(entityId: EntityId): string {
-    const entity = this.getState(entityId);
-    return `${entity?.state}|${entity?.attributes.current_position}|${entity?.attributes.current_tilt_position}`;
   }
 
   /** Haptic feedback through the Home Assistant app (ignored in a plain browser). */

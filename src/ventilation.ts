@@ -1,5 +1,5 @@
-import { stateAt } from "./history";
-import type { HistoryPoint } from "./history";
+import { stateAt } from "ha-dashboard-kit/history";
+import type { HistoryPoint } from "ha-dashboard-kit/history";
 
 /*
  * Ventilation mode: what a run of the mode did to the CO₂ of the rooms (CURRENT_SPEC.md, Větrací

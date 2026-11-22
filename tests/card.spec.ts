@@ -38,7 +38,9 @@ async function open(
 }
 
 const rooms = (page: Page) => page.locator(".room");
-const statuses = (page: Page) => page.locator(".status-line").allInnerTexts();
+/** The status of each room as one text: a status that wraps loses its dot on the screen (ha-dashboard-kit/joined), the text keeps it. */
+const statuses = (page: Page) =>
+  page.locator(".status-line").evaluateAll((lines) => lines.map((line) => (line.textContent ?? "").replace(/\u00a0/g, " ")));
 const tidy = (texts: string[]) => texts.map((text) => text.replace(/\s+/g, " ").trim());
 const example = () => parse(readFileSync(new URL("../examples/klima.yaml", import.meta.url), "utf8"));
 
@@ -808,7 +810,7 @@ test.describe("konfigurace (CURRENT_SPEC.md, Konfigurace)", () => {
 
     await test.step("světlý režim: tlačítko (zelené i šedé) a popup bez porušení axe", async () => {
       await open(page, "vent", 393, 852, "light");
-      await expect(page.locator("ha-klima-dashboard")).toHaveAttribute("data-theme", "light");
+      await expect(page.locator("ha-klima-dashboard")).toHaveAttribute("data-light", "");
       expect(await axeViolations(page), "axe světlý, karta").toEqual([]);
       await trigger.click();
       await expect(page.locator(".sheet .static-row").first()).toBeVisible();
@@ -1297,7 +1299,8 @@ test.describe("přístupnost", () => {
     for (const theme of ["dark", "light"] as const) {
       for (const scenario of ["full", "alarm", "config"]) {
         await open(page, scenario, 393, 852, theme);
-        await expect(page.locator("ha-klima-dashboard")).toHaveAttribute("data-theme", theme);
+        if (theme === "light") await expect(page.locator("ha-klima-dashboard")).toHaveAttribute("data-light", "");
+        else await expect(page.locator("ha-klima-dashboard")).not.toHaveAttribute("data-light");
         expect(await axeViolations(page), `${scenario}`).toEqual([]);
         if (scenario === "full") continue;
         // Popups of Ložnice: red values on the lighter popup ground (alarm), Plán and the two windows (config).
@@ -1375,27 +1378,27 @@ test.describe("světlý a tmavý režim, barvy (Barvy)", () => {
       const roomLook = () =>
         rooms(page).first().evaluate((room) => ({ background: getComputedStyle(room).backgroundColor, color: getComputedStyle(room).color }));
       await open(page, "full");
-      await expect(theme()).toHaveAttribute("data-theme", "dark");
+      await expect(theme()).not.toHaveAttribute("data-light");
       // The dark theme is the existing palette, unchanged.
       expect(await roomLook()).toEqual({ background: "rgb(28, 28, 30)", color: "rgb(255, 255, 255)" });
       await page.evaluate(() => {
         // @ts-expect-error test hook
         window.__test.setDarkMode(false);
       });
-      await expect(theme()).toHaveAttribute("data-theme", "light");
+      await expect(theme()).toHaveAttribute("data-light", "");
       expect(await roomLook()).toEqual({ background: "rgb(255, 255, 255)", color: "rgb(28, 28, 30)" });
       // The card has no setting of its own (uživatel 14. 11. 2026: „Q236 ano“): the old key `theme` is skipped.
       await reconfigure(page, { theme: "dark" });
-      await expect(theme()).toHaveAttribute("data-theme", "light");
+      await expect(theme()).toHaveAttribute("data-light", "");
       // Without the dark mode from Home Assistant: the system colour scheme, live.
       await page.evaluate(() => {
         // @ts-expect-error test hook
         window.__test.dropThemes();
       });
       await page.emulateMedia({ colorScheme: "light" });
-      await expect(theme()).toHaveAttribute("data-theme", "light");
+      await expect(theme()).toHaveAttribute("data-light", "");
       await page.emulateMedia({ colorScheme: "dark" });
-      await expect(theme()).toHaveAttribute("data-theme", "dark");
+      await expect(theme()).not.toHaveAttribute("data-light");
     });
     await test.step("tmavý i světlý režim: ikony předvoleb aspoň 3 : 1, svítící se liší; CO₂ a PM2.5 tlumené, čitelné a každá jinou barvou", async () => {
       // Steps share one page: what an earlier step stored in the browser must not leak into this one.

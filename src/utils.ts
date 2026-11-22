@@ -334,28 +334,8 @@ export function trendDirection(
 }
 
 /**
- * How long something has lasted, shown next to an open window: "< 1 min", "12 min", "1 h 5 min",
- * "2 d 3 h" (two units at most, a zero second unit is left out).
- */
-export function formatDuration(minutes: number): string {
-  const total = Math.max(0, Math.floor(minutes));
-  if (total < 1) {
-    return "< 1 min";
-  }
-  if (total < 60) {
-    return `${total} min`;
-  }
-  if (total < 24 * 60) {
-    const [hours, rest] = [Math.floor(total / 60), total % 60];
-    return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
-  }
-  const [days, hours] = [Math.floor(total / (24 * 60)), Math.floor((total % (24 * 60)) / 60)];
-  return hours === 0 ? `${days} d` : `${days} d ${hours} h`;
-}
-
-/**
  * The same duration in words for screen readers, in the card language: "1 hodina 5 minut",
- * "2 dny 3 hodiny" (the same two units at most as `formatDuration`).
+ * "2 dny 3 hodiny" (the same two units at most as `formatDuration` of the kit).
  */
 export function spokenDuration(minutes: number, t: Texts): string {
   const total = Math.max(0, Math.floor(minutes));

@@ -1,17 +1,23 @@
 import { css } from "lit";
+import { paletteStyles } from "ha-dashboard-kit/palette";
+import { typographyStyles } from "ha-dashboard-kit/typography";
 
-export const styles = css`
+export const styles = [
+  typographyStyles,
+  paletteStyles("kd"),
+  css`
     /*
-     * Colours (CURRENT_SPEC.md, Barvy): the dark theme is the default set, the light theme
-     * overrides it. The card sets data-theme on itself (theme: auto | dark | light), so the
-     * popups, which sit outside .dashboard, follow it as well.
+     * Colours (CURRENT_SPEC.md, Barvy): the shared surfaces, texts and colours of the controls are the kit's
+     * (paletteStyles, CURRENT_SPEC.md kitu, Barvy); here only the card's own. The dark set is the default, the light
+     * one overrides it; the card sets data-light on itself (ha-dashboard-kit/palette, Appearance), so the popups,
+     * which sit outside .dashboard, follow it as well.
      */
     :host {
       display: block;
       color: var(--primary-text-color);
       --kd-text: #ffffff;
-      --kd-label: #98989f;
-      --kd-off: #8e8e93;
+      --kd-label: var(--hdk-secondary);
+      --kd-off: var(--hdk-nodata);
       --kd-neutral: #c7c7cc;
       --kd-plan: #f2f2f7;
       --kd-fresh: #30d158;
@@ -33,20 +39,18 @@ export const styles = css`
       --kd-preset-on: #c9c0a8;
       --kd-preset-unavailable: rgb(111 111 116 / 55%);
       /* Surfaces of the shared language (DASHBOARD_UX_SYSTEM.md, Povrchy): the card draws its page and its flat cards itself. */
-      --kd-page: #000000;
-      --kd-card-bg: #1c1c1e;
+      --kd-page: var(--hdk-page);
+      --kd-card-bg: var(--hdk-card);
       --kd-chip-tint: 14%;
       --kd-hint-bg: #3a3a3c;
       --kd-hint-text: #ffffff;
       --kd-hint-shadow: 0 4px 16px rgb(0 0 0 / 40%);
-      --kd-backdrop: 60%;
-      --kd-sheet-bg: #1c1c1e;
-      --kd-sheet-border: rgb(255 255 255 / 10%);
-      --kd-grabber: rgb(255 255 255 / 28%);
-      --kd-segmented-bg: rgb(118 118 128 / 24%);
+      --kd-backdrop: var(--hdk-sheet-backdrop);
+      --kd-sheet-bg: var(--hdk-card);
+      --kd-sheet-border: var(--hdk-sheet-border);
+      --kd-grabber: var(--hdk-sheet-grabber);
+      --kd-segmented-bg: var(--hdk-button);
       /* The chosen segment as in the segmented control of the kit (white, black label), one visual language. */
-      --kd-segment-on: #ffffff;
-      --kd-segment-shadow: 0 2px 6px rgb(0 0 0 / 30%);
       --kd-fill: rgb(255 255 255 / 5%);
       --kd-fill-border: rgb(255 255 255 / 8%);
       --kd-target-area: 0.12;
@@ -61,10 +65,8 @@ export const styles = css`
     }
 
     /* Light theme: the same meanings, darker tones (text 4.5 : 1, icons and lines 3 : 1 on white). */
-    :host([data-theme="light"]) {
+    :host([data-light]) {
       --kd-text: #1c1c1e;
-      --kd-label: #5f5f66;
-      --kd-off: #6e6e73;
       --kd-neutral: #48484a;
       --kd-plan: #3a3a3c;
       --kd-fresh: #1e7b34;
@@ -85,19 +87,10 @@ export const styles = css`
       --kd-preset-idle: #8e8e93;
       --kd-preset-on: #7a5c2e;
       --kd-preset-unavailable: rgb(142 142 147 / 45%);
-      --kd-page: #f2f2f7;
-      --kd-card-bg: #ffffff;
       --kd-chip-tint: 10%;
       --kd-hint-bg: #ffffff;
       --kd-hint-text: #1c1c1e;
       --kd-hint-shadow: 0 4px 16px rgb(0 0 0 / 16%), 0 0 0 1px rgb(0 0 0 / 6%);
-      --kd-backdrop: 35%;
-      --kd-sheet-bg: #ffffff;
-      --kd-sheet-border: rgb(0 0 0 / 8%);
-      --kd-grabber: rgb(60 60 67 / 30%);
-      --kd-segmented-bg: rgb(118 118 128 / 12%);
-      --kd-segment-on: #ffffff;
-      --kd-segment-shadow: 0 2px 6px rgb(0 0 0 / 12%);
       --kd-fill: rgb(0 0 0 / 4%);
       --kd-fill-border: rgb(0 0 0 / 8%);
       --kd-target-area: 0.1;
@@ -149,10 +142,7 @@ export const styles = css`
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
-      --hdk-tile: var(--kd-card-bg);
       --hdk-tile-text: var(--kd-text);
-      --hdk-secondary: var(--kd-label);
-      --hdk-tile-border: var(--kd-separator-strong, rgb(84 84 88 / 65%));
       --hdk-accent: var(--kd-sky);
     }
     .top-tiles.single {
@@ -162,9 +152,7 @@ export const styles = css`
       --hdk-tile-on: color-mix(in srgb, var(--kd-fresh) var(--kd-chip-tint), var(--kd-card-bg));
       --hdk-tile-on-text: var(--kd-fresh);
       --hdk-tile-on-sub: var(--kd-fresh);
-    }
-    :host([data-theme="light"]) .top-tiles {
-      --hdk-tile-border: rgb(60 60 67 / 29%);
+      --hdk-tile-on-border: transparent;
     }
     .top-tiles + .summary {
       margin-top: 8px;
@@ -1035,85 +1023,49 @@ export const styles = css`
 
     /* The sheet from the bottom of the kit (one look in every card): its colours are the Klima ones. */
     kd-sheet {
-      --hdk-sheet-bg: var(--kd-sheet-bg);
       --hdk-sheet-text: var(--kd-text);
-      --hdk-sheet-border: var(--kd-sheet-border);
-      --hdk-sheet-grabber: var(--kd-grabber);
-      --hdk-sheet-backdrop: var(--kd-backdrop);
-      --hdk-sheet-button: var(--kd-segmented-bg);
-      --hdk-secondary: var(--kd-label);
       --hdk-accent: var(--kd-sky);
     }
 
-    /* Topení | Klimatizace in the HVAC popup (iOS segmented control). */
+    /* Topení | Klimatizace in the HVAC popup: ARIA tabs that look like the segmented control of the kit (a capsule, the
+       selected tab a thumb in --hdk-seg-thumb; DASHBOARD_UX_SYSTEM.md, Segmentový ovladač; uživatel 16. 11. 2026: „Q289
+       dark V4, light V0“), so both switches of the popup look the same. */
     .segmented {
       display: grid;
       grid-auto-columns: 1fr;
       grid-auto-flow: column;
-      gap: 2px;
+      box-sizing: border-box;
+      min-height: 48px;
       margin: 0 0 4px;
-      padding: 2px;
-      border-radius: 10px;
-      background: var(--kd-segmented-bg);
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--hdk-track);
     }
 
     .segment {
       min-height: 44px;
-      border-radius: 8px;
-      color: var(--kd-text);
-      font-size: 14px;
-      font-weight: 500;
+      border-radius: 999px;
+      color: var(--hdk-seg-text);
+      font-size: 17px;
+      font-weight: 400;
+      line-height: 22px;
       text-align: center;
     }
 
     .segment[aria-selected="true"] {
-      background: var(--kd-segment-on);
-      box-shadow: var(--kd-segment-shadow);
-      color: #000000;
+      background: var(--hdk-seg-thumb);
+      box-shadow: 0 2px 6px rgb(0 0 0 / 30%);
+      color: var(--hdk-seg-selected);
       font-weight: 600;
     }
 
-
-    /* The shared popup Topení / Klimatizace of the kit: the colours of its tiles, slider and segmented control, the same as
-       in the card Dům (one visual language, DASHBOARD_UX_SYSTEM.md). */
+    /* The popup Topení / Klimatizace and the room history are on the system blue and the shared tiles of the kit
+       (paletteStyles), the same as in the card Dům (one visual language, DASHBOARD_UX_SYSTEM.md). */
     kd-climate,
     .history-sheet {
-      --hdk-accent: #0a84ff;
-      --hdk-secondary: var(--kd-label);
-      --hdk-tile: #2c2c2e;
+      --hdk-accent: var(--hdk-blue);
       --hdk-tile-text: var(--kd-text);
-      --hdk-tile-border: rgb(84 84 88 / 65%);
-      --hdk-tile-on: #0a6ed1;
-      --hdk-tile-on-text: #ffffff;
-      --hdk-tile-on-sub: #ffffff;
-      --hdk-tile-on-border: transparent;
-      --hdk-track: #2c2c2e;
-      --hdk-track-compact: #3a3a3c;
-      --hdk-bar: rgb(255 255 255 / 14%);
-      --hdk-tick: rgb(255 255 255 / 28%);
-      /* Selected segment: grey #636366 with white text in the dark, white with black in the light (uživatel 16. 11. 2026: „Q289 dark V4, light V0“). */
-      --hdk-seg-thumb: #636366;
-      --hdk-seg-text: #ebebf5;
-      --hdk-seg-selected: #ffffff;
       color: var(--kd-text);
-    }
-
-    :host([data-theme="light"]) kd-climate,
-    :host([data-theme="light"]) .history-sheet {
-      --hdk-accent: #0a6ed1;
-      --hdk-tile: #f2f2f7;
-      --hdk-tile-border: rgb(60 60 67 / 29%);
-      --hdk-tile-on: #d8e8f8;
-      --hdk-tile-on-text: #000000;
-      --hdk-tile-on-sub: #0a5cb0;
-      --hdk-tile-on-border: #0a6ed1;
-      --hdk-track: #f2f2f7;
-      --hdk-track-compact: #e5e5ea;
-      --hdk-bar: rgb(60 60 67 / 18%);
-      --hdk-tick: rgb(60 60 67 / 30%);
-      --hdk-seg-thumb: #ffffff;
-      --hdk-seg-text: #000000;
-      --hdk-seg-selected: #000000;
     }
 
     .sheet-message {
@@ -1429,9 +1381,7 @@ export const styles = css`
 
     /* The ring of the kit stands at the right end of the third value column, centred on the three lines under the name; its colours are the card's. */
     kd-ring {
-      --hdk-ring-track: rgb(118 118 128 / 24%);
       --hdk-ring-text: var(--kd-text);
-      --hdk-ring-sub: var(--kd-label);
       grid-column: 4;
       grid-row: 2 / span 3;
       align-self: center;
@@ -1769,4 +1719,5 @@ export const styles = css`
         --trend-reach: 14px;
       }
     }
-`;
+`,
+];
